@@ -98,8 +98,8 @@ app.get('/api/dashboard',async(req,res)=>{
   const {rows:[summary]}=await pool.query(`SELECT (SELECT count(*)::integer FROM accounts WHERE user_id=$1) AS accounts, (SELECT count(*)::integer FROM activity a JOIN accounts c ON c.id=a.account_id WHERE c.user_id=$1) AS activity_items, (SELECT count(*)::integer FROM scheduled_posts WHERE user_id=$1) AS saved_posts`,[req.user.id]);
   send(res,{...summary,mode:'phase2-simulation'});
 });
-// Both drafts and planned posts use scheduled_posts; Phase 1 never publishes them.
-const postColumns='id,account_id,content,status,scheduled_at,is_sample,created_at,updated_at';
+// Local scheduling simulation only; no external publication occurs.
+const postColumns='id,account_id,content,status,scheduled_at,timezone,simulate_failure,processed_at,failure_reason,is_sample,created_at,updated_at';
 app.get('/api/drafts',async(req,res)=>{
   const {rows}=await pool.query(`SELECT ${postColumns} FROM scheduled_posts WHERE user_id=$1 ORDER BY updated_at DESC,id DESC`,[req.user.id]);
   send(res,rows);
@@ -113,15 +113,20 @@ async function findPost(req, database=pool, lock=false) {
 app.get('/api/drafts/:id',async(req,res)=>send(res,await findPost(req)));
 async function validatePost(req, existing, database=pool) {
   const body=objectBody(req);
-  const allowed=['account_id','content','status','scheduled_at'];
-  if (!Object.keys(body).length || Object.keys(body).some(k=>!allowed.includes(k))) throw fail(400,'Supply only account_id, content, status, and scheduled_at');
+  const allowed=['account_id','content','status','scheduled_at','timezone','simulate_failure'];
+  if (!Object.keys(body).length || Object.keys(body).some(k=>!allowed.includes(k))) throw fail(400,'Unknown or missing draft input fields');
+  if (existing?.status==='simulated') throw fail(409,'Processed simulated posts cannot be edited; create a new draft');
   // PATCH keeps omitted fields; POST uses the defaults. Convert PostgreSQL Date
   // objects back to ISO text before applying the same validation to both operations.
-  const input={account_id:existing?.account_id,content:existing?.content,status:existing?.status || 'draft',scheduled_at:existing?.scheduled_at ? new Date(existing.scheduled_at).toISOString() : null,...body};
+  const input={account_id:existing?.account_id,content:existing?.content,status:existing?.status || 'draft',scheduled_at:existing?.scheduled_at ? new Date(existing.scheduled_at).toISOString() : null,timezone:existing?.timezone || 'UTC',simulate_failure:existing?.simulate_failure ?? false,...body};
+  if (typeof input.simulate_failure!=='boolean') throw fail(400,'simulate_failure must be a boolean');
+  if (typeof input.timezone!=='string' || input.timezone.length>100) throw fail(400,'timezone must be an IANA timezone name');
+  try { new Intl.DateTimeFormat('en-US',{timeZone:input.timezone}); }
+  catch { throw fail(400,'timezone must be an IANA timezone name'); }
   input.account_id=id(input.account_id,'account_id');
   if (typeof input.content!=='string' || !input.content.trim() || input.content.trim().length>2200) throw fail(400,'content must contain 1 to 2200 characters');
   input.content=input.content.trim();
-  if (!['draft','scheduled'].includes(input.status)) throw fail(400,'status must be draft or scheduled');
+  if (!['draft','scheduled','cancelled'].includes(input.status)) throw fail(400,'status must be draft, scheduled, or cancelled; reset a failed post to draft to edit it');
   if (input.scheduled_at!==null) {
     // Require a timezone so the browser and server agree on the selected instant.
     if (typeof input.scheduled_at!=='string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.test(input.scheduled_at) || !Number.isFinite(Date.parse(input.scheduled_at))) throw fail(400,'scheduled_at must be an ISO timestamp with timezone, or null');
@@ -142,7 +147,7 @@ async function validatePost(req, existing, database=pool) {
 }
 app.post('/api/drafts',async(req,res)=>{
   const p=await validatePost(req);
-  const {rows:[post]}=await pool.query(`INSERT INTO scheduled_posts(user_id,account_id,content,status,scheduled_at) VALUES($1,$2,$3,$4,$5) RETURNING ${postColumns}`,[req.user.id,p.account_id,p.content,p.status,p.scheduled_at]);
+  const {rows:[post]}=await pool.query(`INSERT INTO scheduled_posts(user_id,account_id,content,status,scheduled_at,timezone,simulate_failure) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING ${postColumns}`,[req.user.id,p.account_id,p.content,p.status,p.scheduled_at,p.timezone,p.simulate_failure]);
   res.location(`/api/drafts/${post.id}`); send(res,post,201);
 });
 app.patch('/api/drafts/:id',async(req,res)=>{
@@ -153,7 +158,7 @@ app.patch('/api/drafts/:id',async(req,res)=>{
     // committed edit instead of restoring stale values in fields they omitted.
     const existing=await findPost(req,client,true);
     const p=await validatePost(req,existing,client);
-    const {rows:[post]}=await client.query(`UPDATE scheduled_posts SET account_id=$1,content=$2,status=$3,scheduled_at=$4,updated_at=now() WHERE id=$5 AND user_id=$6 RETURNING ${postColumns}`,[p.account_id,p.content,p.status,p.scheduled_at,existing.id,req.user.id]);
+    const {rows:[post]}=await client.query(`UPDATE scheduled_posts SET account_id=$1,content=$2,status=$3,scheduled_at=$4,timezone=$7,simulate_failure=$8,processed_at=NULL,failure_reason=NULL,updated_at=now() WHERE id=$5 AND user_id=$6 RETURNING ${postColumns}`,[p.account_id,p.content,p.status,p.scheduled_at,existing.id,req.user.id,p.timezone,p.simulate_failure]);
     await client.query('COMMIT');
     send(res,post);
   } catch(error) {

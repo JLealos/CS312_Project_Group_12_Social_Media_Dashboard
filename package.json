@@ -11,6 +11,8 @@
     "dev": "node --watch server/index.js",
     "db:migrate": "node scripts/migrate.js",
     "db:seed": "node scripts/seed.js",
+    "worker": "node scripts/worker.js",
+    "worker:once": "node scripts/worker.js --once",
     "test": "node --test tests/api.test.js tests/phase2.test.js",
     "db:setup": "node scripts/setup-db.js",
     "test:setup": "node --test tests/setup.test.js",

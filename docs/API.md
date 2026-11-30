@@ -33,7 +33,13 @@ Draft input:
 {"account_id":1,"content":"Meet us at the trail cleanup!","status":"draft","scheduled_at":null}
 ```
 
-Use an ID returned by `/accounts`; don't hard-code the example ID. `content` is trimmed and must contain 1-2200 characters. `status` accepts `draft` (default) or `scheduled`. Creating a scheduled record or explicitly updating its status/scheduled_at requires a future timezone-qualified ISO timestamp, e.g. a browser-generated `new Date(selectedDate).toISOString()`. `scheduled_at` can be null for drafts. Unknown body fields, malformed JSON, invalid IDs, and invalid input return 400. Bodies over 32 KB return 413. Missing or other users' draft IDs return 404. Server errors return 500 with no internal database details. There is no PUT route.
+Use an ID returned by `/accounts`; don't hard-code the example ID. `content` is trimmed and must contain 1-2200 characters. `status` accepts `draft` (default), `scheduled`, or `cancelled`. Creating a scheduled record or explicitly updating its status/scheduled_at requires a future timezone-qualified ISO timestamp, e.g. a browser-generated `new Date(selectedDate).toISOString()`. `scheduled_at` can be null for drafts. Unknown body fields, malformed JSON, invalid IDs, and invalid input return 400. Bodies over 32 KB return 413. Missing or other users' draft IDs return 404. Server errors return 500 with no internal database details. There is no PUT route.
+
+Phase 2 adds `timezone` (a valid timezone name, default UTC) and `simulate_failure` (boolean, default false) to POST/PATCH. The timezone is display metadata; the offset-qualified scheduled_at remains the authoritative instant. Nate should send `Intl.DateTimeFormat().resolvedOptions().timeZone` plus the chosen instant. Responses also include `processed_at` and `failure_reason`, initially null.
+
+Run `npm run worker` in a separate terminal (checks every five seconds), or `npm run worker:once` for one batch. The worker processes up to 100 due rows per batch. Success becomes `simulated`, never `published`. Disconnected accounts or simulate_failure=true become `failed` with a reason. Reconnect and explicitly PATCH a failed record to draft or to scheduled with a new future time; clear simulate_failure to retry successfully. No automatic retry occurs. PATCH cancelled to reschedule; DELETE removes a saved record. Processed simulated records reject PATCH with 409; create a new draft instead. Client-supplied simulated/failed status is rejected.
+
+The worker locks post/account rows and transitions them in one database statement. Concurrent workers skip locked rows; cancellation/edits and disconnects serialize with processing. A cancellation committed before processing prevents it; a worker that wins first may already complete the simulation. This guarantees at-most-once local transitions per scheduling attempt, not exactly-once delivery to an external platform. The worker sends no network requests. Tests scope worker processing to their disposable owner so existing user schedules are not consumed.
 
 Example saved post response (IDs and timestamps vary):
 
@@ -119,6 +125,6 @@ Invoke-RestMethod "$base/drafts/$($draft.data.id)" -Method Delete -Headers $head
 | Impressions / engagement | GET /metrics impressions and engagements; use selected accounts and explicit date range; do not relabel impressions as unique Reach |
 | Last 7 sample days | Anchor to the latest snapshot_date in the dataset (November 15, 2026), not today's date; label the sample date range |
 | Top posts / audience / unique reach | No data or endpoint supplied; show unavailable for Phase 1 |
-| Connect / disconnect | No mutation endpoint supplied; disable or label as a future integration action |
+| Connect / disconnect | POST /accounts and PATCH /accounts/:id; label as demo account management |
 
 Content-only PATCH requests can edit overdue scheduled records. Schedule/status changes still require a future time when the resulting status is scheduled. Concurrent partial edits lock the row before merging: omitted fields retain the latest saved values. Unknown fields and null characters are rejected; IDs accept positive integer JSON numbers or decimal strings, never arrays.

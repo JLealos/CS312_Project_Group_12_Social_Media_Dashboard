@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { app } from '../server/app.js';
 import { pool } from '../server/db.js';
+import { processDuePosts } from '../server/scheduler.js';
 
 test('Phase 2 simulated account lifecycle and owner isolation',async t=>{
   const server=app.listen(0,'127.0.0.1');
@@ -50,6 +51,40 @@ test('Phase 2 simulated account lifecycle and owner isolation',async t=>{
       assert.equal((await request('/activity',token)).data.length,4);
       assert.equal((await request(`/accounts/${accountId}`,token,'PATCH',{connection_status:'demo'})).status,200);
       assert.equal((await request(`/accounts/${accountId}/refresh`,token,'POST')).data.inserted,0);
+    });
+    await t.test('scheduling simulation handles timezones, cancellation, failures, and competing workers',async()=>{
+      const future=new Date(Date.now()+86400000).toISOString();
+      async function draft(extra={}) {
+        const result=await request('/drafts',token,'POST',{account_id:accountId,content:'Local simulation test',status:'scheduled',scheduled_at:future,timezone:'America/Phoenix',...extra});
+        assert.equal(result.status,201); return result.data;
+      }
+      for (const extra of [{timezone:'Not/AZone'},{simulate_failure:'true'},{status:'simulated'},{status:'failed'}]) {
+        assert.equal((await request('/drafts',token,'POST',{account_id:accountId,content:'Invalid test',...extra})).status,400);
+      }
+      const good=await draft(),bad=await draft({simulate_failure:true}),cancelled=await draft(),later=await draft();
+      assert.equal(good.timezone,'America/Phoenix');
+      assert.equal((await request(`/drafts/${cancelled.id}`,token,'PATCH',{status:'cancelled'})).status,200);
+      assert.equal((await request(`/drafts/${good.id}`,other,'PATCH',{status:'cancelled'})).status,404);
+      await pool.query("UPDATE scheduled_posts SET scheduled_at=now()-interval '1 second' WHERE id=ANY($1::int[])",[[good.id,bad.id,cancelled.id]]);
+      const runs=await Promise.all([processDuePosts(pool,{userId:users[0]}),processDuePosts(pool,{userId:users[0]})]);
+      assert.deepEqual(runs.flat().map(row=>row.id).sort((a,b)=>a-b),[good.id,bad.id].sort((a,b)=>a-b));
+      const success=(await request(`/drafts/${good.id}`,token)).data;
+      assert.equal(success.status,'simulated'); assert.ok(success.processed_at); assert.equal(success.failure_reason,null);
+      assert.equal((await request(`/drafts/${good.id}`,token,'PATCH',{status:'scheduled',scheduled_at:future})).status,409);
+      assert.equal((await request(`/drafts/${bad.id}`,token)).data.failure_reason,'Requested simulation failure');
+      assert.equal((await request(`/drafts/${cancelled.id}`,token)).data.status,'cancelled');
+      assert.equal((await request(`/drafts/${later.id}`,token)).data.status,'scheduled');
+      assert.deepEqual(await processDuePosts(pool,{userId:users[0]}),[]);
+      await request(`/accounts/${accountId}`,token,'PATCH',{connection_status:'disconnected'});
+      await pool.query("UPDATE scheduled_posts SET scheduled_at=now()-interval '1 second' WHERE id=$1",[later.id]);
+      await processDuePosts(pool,{userId:users[0]});
+      assert.equal((await request(`/drafts/${later.id}`,token)).data.failure_reason,'Demo account is disconnected');
+      await request(`/accounts/${accountId}`,token,'PATCH',{connection_status:'demo'});
+      const retry=await request(`/drafts/${bad.id}`,token,'PATCH',{status:'scheduled',scheduled_at:future,simulate_failure:false});
+      assert.equal(retry.status,200); assert.equal(retry.data.failure_reason,null); assert.equal(retry.data.processed_at,null);
+      await pool.query("UPDATE scheduled_posts SET scheduled_at=now()-interval '1 second' WHERE id=$1",[bad.id]);
+      await processDuePosts(pool,{userId:users[0]});
+      assert.equal((await request(`/drafts/${bad.id}`,token)).data.status,'simulated');
     });
   } finally {
     await new Promise(resolve=>server.close(resolve));
