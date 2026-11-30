@@ -1,4 +1,4 @@
-# Phase 1 API contract
+# Dashboard API contract
 
 Base: `http://localhost:3001/api`. JSON requests use `Content-Type: application/json`. Success: `{ "data": ... }`. Failure: `{ "error": { "message": "..." } }`. Fields use snake_case. IDs are positive integers. List endpoints return arrays, including an empty array when no records exist.
 
@@ -13,7 +13,8 @@ Base: `http://localhost:3001/api`. JSON requests use `Content-Type: application/
 | POST | /auth/logout | Invalidates current token; `{logged_out:true}` |
 | GET | /accounts | Owned accounts: id, platform, handle, display_name, connection_status, is_sample |
 | GET | /activity | Owned feed; optional account_id and type filters; newest first |
-| GET | /metrics | Owned daily snapshots; optional account_id filter; oldest date first |
+| GET | /metrics | Owned daily snapshots; optional account_id, from, to filters; oldest date first |
+| GET | /metrics/summary | Same filters; per-account sample summaries and unavailable metric labels |
 | GET | /dashboard | accounts, activity_items, saved_posts counts; mode |
 | GET | /drafts | All owned saved posts, including scheduled ones; newest updated first |
 | GET | /drafts/:id | One owned saved post |
@@ -40,6 +41,16 @@ Example saved post response (IDs and timestamps vary):
 Activity fields: id, account_id, platform, handle, type, actor, content, occurred_at, is_sample. Types: post, comment, message, notification. Metrics fields: id, account_id, snapshot_date, followers, impressions, engagements, is_sample, platform, handle. snapshot_date is a YYYY-MM-DD string, not a timestamp. Metrics are daily sample counts; no live statistics or inferred audience demographics are supplied.
 
 ## Minimal React connection
+
+### Phase 2 analytics
+
+Both metrics routes accept inclusive `from=YYYY-MM-DD` and `to=YYYY-MM-DD` calendar dates and an optional `account_id`. Omitted bounds are open-ended. Invalid dates, reversed ranges, repeated parameters, and unknown filters return 400. A missing or foreign-owned account returns no records. `/metrics` keeps its existing array response.
+
+`/metrics/summary` returns `{mode: "sample", unavailable_metrics: ["unique_reach", "audience_demographics", "live_metrics"], accounts: [...]}`. Each account includes `account_id`, `platform`, `handle`, the first/last observed `from`/`to`, `snapshot_count`, `followers`, `follower_change`, `impressions`, `engagements`, `engagement_rate_percent`, and `is_sample`. Empty periods return an empty accounts array. Dates describe observations, not guaranteed daily coverage.
+
+Followers use the last snapshot, never a sum across dates. Follower change is last minus first within the selected period; a single snapshot returns null because growth cannot be determined. Daily sample impressions and engagements are summed; engagement rate is `100 * engagements / impressions`, rounded to two decimals, or null with zero impressions. These definitions apply to the seeded daily dataset; live cumulative provider metrics need their own normalization before using these calculations. No unique reach or audience data is inferred.
+
+Example: `/metrics/summary?account_id=1&from=2026-11-10&to=2026-11-12` (replace 1 with an owned account ID). Nate can use `/metrics` for chart points and `/metrics/summary` for matching cards with identical filters.
 
 ```js
 const API = 'http://localhost:3001/api';

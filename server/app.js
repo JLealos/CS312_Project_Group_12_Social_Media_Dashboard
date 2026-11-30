@@ -3,6 +3,7 @@ import cors from 'cors';
 import { randomBytes } from 'node:crypto';
 import { pool } from './db.js';
 import { hashPassword, verifyPassword, tokenHash } from './passwords.js';
+import { metricRows, summarizeMetrics } from './analytics.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -84,9 +85,10 @@ app.get('/api/activity',async(req,res)=>{
   send(res,rows);
 });
 app.get('/api/metrics',async(req,res)=>{
-  const accountId=req.query.account_id===undefined ? null : id(req.query.account_id,'account_id');
-  const {rows}=await pool.query(`SELECT m.*,c.platform,c.handle FROM metric_snapshots m JOIN accounts c ON c.id=m.account_id WHERE c.user_id=$1 AND ($2::integer IS NULL OR c.id=$2) ORDER BY m.snapshot_date,m.account_id`,[req.user.id,accountId]);
-  send(res,rows);
+  send(res,await metricRows(pool,req.user.id,req.query));
+});
+app.get('/api/metrics/summary',async(req,res)=>{
+  send(res,summarizeMetrics(await metricRows(pool,req.user.id,req.query)));
 });
 app.get('/api/dashboard',async(req,res)=>{
   const {rows:[summary]}=await pool.query(`SELECT (SELECT count(*)::integer FROM accounts WHERE user_id=$1) AS accounts, (SELECT count(*)::integer FROM activity a JOIN accounts c ON c.id=a.account_id WHERE c.user_id=$1) AS activity_items, (SELECT count(*)::integer FROM scheduled_posts WHERE user_id=$1) AS saved_posts`,[req.user.id]);

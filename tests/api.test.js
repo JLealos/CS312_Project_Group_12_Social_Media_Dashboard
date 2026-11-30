@@ -64,6 +64,30 @@ test('PostgreSQL-backed API, ownership, validation, CRUD, and process restart pe
     assert.equal((await request('/activity?type=invalid',{token})).status,400);
     assert.equal((await request(`/activity?account_id=${accountId}&type=comment`,{token})).body.data.length,1);
     assert.equal((await request('/metrics',{token})).body.data.length,21);
+    await t.test('analytics filters and summaries use only the selected account and calendar period',async()=>{
+      const path=`/metrics?account_id=${accountId}&from=2026-11-10&to=2026-11-12`;
+      const selected=await request(path,{token});
+      assert.equal(selected.status,200);
+      assert.equal(selected.body.data.length,3);
+      assert.deepEqual(selected.body.data.map(row=>row.snapshot_date),['2026-11-10','2026-11-11','2026-11-12']);
+      const summary=await request(path.replace('/metrics?','/metrics/summary?'),{token});
+      assert.equal(summary.status,200);
+      assert.equal(summary.body.data.accounts.length,1);
+      const result=summary.body.data.accounts[0];
+      assert.equal(result.account_id,accountId);
+      assert.equal(result.followers,selected.body.data[2].followers);
+      assert.equal(result.follower_change,16);
+      assert.equal(result.impressions,3450);
+      assert.equal(result.engagements,249);
+      assert.equal(result.engagement_rate_percent,7.22);
+      assert.equal(result.is_sample,true);
+      const one=await request(`/metrics/summary?account_id=${accountId}&from=2026-11-10&to=2026-11-10`,{token});
+      assert.equal(one.body.data.accounts[0].follower_change,null);
+      assert.deepEqual((await request('/metrics/summary?from=2099-01-01',{token})).body.data.accounts,[]);
+      for (const query of ['from=2026-02-30','to=2026-13-01','from=2026-11-12&to=2026-11-10','from=2026-11-10&from=2026-11-11','account_id=1&account_id=2','from=0000-01-01','unexpected=1']) {
+        for (const endpoint of ['/metrics','/metrics/summary']) assert.equal((await request(`${endpoint}?${query}`,{token})).status,400,query);
+      }
+    });
     assert.equal((await request('/dashboard',{token})).body.data.accounts,3);
     await t.test('reject invalid drafts, invalid JSON, dates, unknown fields, and IDs',async()=>{
       for(const body of [{},{account_id:accountId,content:''},{account_id:[accountId],content:'array ID'},{account_id:accountId,content:'null\u0000character'},{account_id:accountId,content:'x'.repeat(2201)},{account_id:accountId,content:'ok',status:'published'},{account_id:accountId,content:'ok',status:'scheduled'},{account_id:accountId,content:'ok',scheduled_at:'2020-01-01T10:00:00'},{account_id:accountId,content:'bad date',scheduled_at:'2027-02-30T10:00:00Z'},{account_id:2147483647,content:'no account'},{account_id:accountId,content:'ok',user_id:1},[],null]) {
@@ -116,6 +140,7 @@ test('PostgreSQL-backed API, ownership, validation, CRUD, and process restart pe
       const other=await request('/auth/login',{method:'POST',body:{email,password:'VerificationPassword312!'}}); const otherToken=other.body.data.token;
       assert.equal((await request(`/activity?account_id=${accountId}`,{token:otherToken})).body.data.length,0);
       assert.equal((await request(`/metrics?account_id=${accountId}`,{token:otherToken})).body.data.length,0);
+      assert.deepEqual((await request(`/metrics/summary?account_id=${accountId}`,{token:otherToken})).body.data.accounts,[]);
       assert.deepEqual((await request('/accounts',{token:otherToken})).body.data,[]);
       for(const method of ['GET','PATCH','DELETE']) assert.equal((await request(`/drafts/${draftId}`,{token:otherToken,method,...(method==='PATCH' ? {body:{content:'forbidden'}} : {})})).status,404);
       assert.equal((await request('/drafts',{token:otherToken,method:'POST',body:{account_id:accountId,content:'forbidden'}})).status,400);
