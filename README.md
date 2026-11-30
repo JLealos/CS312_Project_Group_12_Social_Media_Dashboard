@@ -1,6 +1,6 @@
-# Group 12 Social Media Dashboard - Phase 1 backend
+# Group 12 Social Media Dashboard - Phase 2 simulated backend
 
-React / Express / PostgreSQL group project. Jack Lealos maintains the backend; Nathanial Jarrett's React screens are still to be added. All platform activity and metrics are **sample data**, not connected social accounts. Scheduled records save a planned time only; nothing is published.
+React / Express / PostgreSQL group project. Jack Lealos maintains the backend; Nathanial Jarrett maintains the React screens. Authentication is connected; dashboard screens currently use hardcoded samples and still need the Phase 2 endpoint integration. All account connections, activity, metrics, and publication outcomes are **local simulations**. No paid API, OAuth credentials, or external publishing is used.
 
 ## Windows quick start
 
@@ -44,9 +44,9 @@ Remove-Item Env:\POSTGRES_ADMIN_PASSWORD
 
 If the role already existed, setup tries saved recovery configurations when `.env` is missing. If no usable configuration exists, copy `.env.example` to `.env` and set its actual password. URL-encode special password characters in DATABASE_URL. Do not commit local configuration. The generated application password contains only hexadecimal characters.
 
-API: http://localhost:3001/api/health. Demo login: `demo@example.com` / `DemoDashboard312!` (local seeded demonstration only). Set DEMO_PASSWORD before the first seed to choose another demo password; repeating seeds intentionally does not reset existing passwords. The demo email is reserved and cannot be registered through the API. Seeds verify the existing demo password and stop without changing data if DEMO_PASSWORD does not match. New registrations have no accounts until later account-integration work.
+API: http://localhost:3001/api/health. Demo login: `demo@example.com` / `DemoDashboard312!` (local seeded demonstration only). Set DEMO_PASSWORD before the first seed to choose another demo password; repeating seeds intentionally does not reset existing passwords. The demo email is reserved and cannot be registered through the API. Seeds verify the existing demo password and stop without changing data if DEMO_PASSWORD does not match. New registrations start with no accounts; POST /api/accounts creates owned demo accounts.
 
-`npm run dev` restarts Express on code changes. `npm test` starts its own server on port 3107, tests the real configured PostgreSQL database, and removes its verification user/draft/session. Use a local development database, not production. `TEST_PORT` overrides the test server port. Tests rerun the seed, so deleted sample drafts may be recreated. Run migrations and seeds first; tests expect the documented sample counts.
+`npm run dev` restarts Express on code changes. `npm test` starts its own server on port 3107, tests the real configured PostgreSQL database, and removes its verification user/draft/session. Use a local development database, not production. `TEST_PORT` overrides the test server port. Tests rerun the seed, so deleted sample drafts may be recreated. Phase 2 tests create disposable owners and exercise the worker only for those owners. Run migrations and seeds first; tests expect the documented sample counts.
 
 `npm run test:setup` separately tests bootstrap recovery using temporary databases/roles and requires the local PostgreSQL administrator credentials. It removes only its isolated fixtures, never the application database.
 
@@ -71,7 +71,7 @@ For an authenticated request, Express reads the bearer token, hashes it, and loo
 
 Creating a draft validates its account, text, status, and optional time before inserting a scheduled_posts row. PATCH locks the saved row in a transaction, merges submitted fields, validates the resulting record, and writes it back. Concurrent edits to different fields both survive; concurrent edits to the same field take effect in lock-acquisition order. Every successful write is committed by PostgreSQL before the response returns. A later GET reads the database again, which is why the record survives an Express restart and can be loaded after a browser refresh. The React screen still needs to make that GET when it mounts.
 
-There are two separate time rules: a plain draft may have no time, while a scheduled record must have a future scheduled_at when it is created or its schedule/status is explicitly changed. Content-only edits to an overdue scheduled record remain allowed. Input timestamps need an explicit timezone; responses use ISO timestamps. No process watches for due records or sends them to social platforms.
+There are two separate time rules: a plain draft may have no time, while a scheduled record must have a future scheduled_at when it is created or its schedule/status is explicitly changed. Content-only edits to an overdue scheduled record remain allowed. Input timestamps need an explicit timezone; responses use ISO timestamps. The separately started simulation worker processes due records; no record is sent to a social platform. See the Phase 2 run instructions below.
 
 ## Frontend handoff and evidence
 
@@ -92,8 +92,26 @@ See [API contract](docs/API.md), [verification and report notes](docs/PHASE1.md)
 
 No credentials, node_modules, or generated builds belong in Git. For submission, the assignment requests a public repository named `Project_Group_12_Social_Media_Dashboard`; the existing local folder name is left intact.
 
-## Working with the React app
+## Running Phase 2 locally
 
-Keep the backend package.json at the repository root. Create Nathanial's Vite React project inside `client/` with its own package.json and lockfile; do not scaffold over the root backend. Run `npm ci` and `npm start` at the root, then install/start React from a second terminal inside `client`. Add `VITE_API_URL=http://localhost:3001/api` to the client's local environment if using that configuration convention; React must actually read it with import.meta.env.VITE_API_URL. No client folder is created by the backend work.
+The existing Vite app is at the repository root; do not create a second client project. Install root dependencies once with `npm ci`. Apply updates with `npm run db:migrate`; `npm run db:seed` supplies the original sample dataset. In separate terminals:
 
-Each teammate should run their own PostgreSQL instance and .env. Cloning Git shares code and seed scripts, not database rows or credentials. Neither React nor its VITE_ variables should contain DATABASE_URL or administrator passwords. Current Express binds loopback, so another computer cannot access this API without a separate shared-environment setup.
+```powershell
+npm start
+```
+
+```powershell
+npm run frontend
+```
+
+```powershell
+npm run worker
+```
+
+Vite proxies `/api` to Express on port 3001. Open the Vite URL printed in its terminal. `npm run build` checks the frontend build. The worker runs every five seconds; `npm run worker:once` processes a single batch of up to 100 due records and exits. Running either worker command processes existing due schedules in the configured database. Stop the continuous worker with Ctrl+C.
+
+A successful due post becomes `simulated`, never `published`. A disconnected demo account or a post with `simulate_failure: true` produces `failed` plus a readable reason. Reset a failed record to draft or explicitly reschedule it with a future timestamp. See [API contract](docs/API.md) for the exact request fields and [Phase 2 contribution notes](docs/PHASE2.md) for the task status, report text, video script, and frontend handoff.
+
+Run `npm test` for both Phase 1 regression tests and Phase 2 account/scheduling tests. Run `npm run test:setup` for database bootstrap recovery tests (requires local administrator credentials). Tests clean up their own users; do not use a production database.
+
+Each teammate runs their own PostgreSQL instance and `.env`. Git shares code and seeds, not rows or credentials. React must never receive DATABASE_URL or administrator credentials. Express binds loopback; it is not a shared hosted backend. The React dashboard still needs Nate's account, feed, scheduling, and analytics integration before the Phase 2 UI can demonstrate the new backend workflows.

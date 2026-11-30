@@ -1,5 +1,13 @@
 # Phase 1 platform evaluation and integration plan
 
+## Phase 2 decision on November 30, 2026
+
+We confirmed that the project must cost nothing and selected local simulation instead of live platform integration. The Phase 1 X target below is retained as historical planning, not the current implementation plan. X's [official pricing](https://docs.x.com/x-api/getting-started/pricing), rechecked on November 30, describes prepaid usage credits and does not fit this project's no-spending requirement.
+
+Phase 2 implements owned demo accounts, local sample refresh/deduplication, daily sample metrics, and a worker that records simulated completion or failure. No provider app, OAuth callback, external credentials, API credits, or live publication is configured. Account statuses and successful post processing must remain visibly labeled as simulations. See [Phase 2 notes](PHASE2.md) and [API contract](API.md). Any future live adapter is a separate scope decision and would require new authorization, token protection, rate-limit/failure handling, and delivery-specific duplicate prevention; the local worker is not proof of external exactly-once publication.
+
+## Historical Phase 1 evaluation
+
 Evaluated November 15, 2026 using official X documentation. Phase 1 continues to use seeded local data. The technical target for a first Phase 2 adapter is **X API v2**, conditional on the team's access and budget decision. This is a planning choice, not a claim of approved developer access or a working integration. Instagram/Facebook remain sample-only until separately evaluated.
 
 ## Authorization and publishing
