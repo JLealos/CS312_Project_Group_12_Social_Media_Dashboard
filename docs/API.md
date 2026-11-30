@@ -12,7 +12,10 @@ Base: `http://localhost:3001/api`. JSON requests use `Content-Type: application/
 | GET | /auth/me | Current public user |
 | POST | /auth/logout | Invalidates current token; `{logged_out:true}` |
 | GET | /accounts | Owned accounts: id, platform, handle, display_name, connection_status, is_sample |
-| GET | /activity | Owned feed; optional account_id and type filters; newest first |
+| POST | /accounts | Create a simulated account using platform, handle, display_name; 201 |
+| PATCH | /accounts/:id | Set connection_status to demo or disconnected |
+| POST | /accounts/:id/refresh | Generate fixed sample activity and a daily sample metric snapshot |
+| GET | /activity | Owned feed; optional account_id, platform, and type filters; newest first |
 | GET | /metrics | Owned daily snapshots; optional account_id, from, to filters; oldest date first |
 | GET | /metrics/summary | Same filters; per-account sample summaries and unavailable metric labels |
 | GET | /dashboard | accounts, activity_items, saved_posts counts; mode |
@@ -41,6 +44,12 @@ Example saved post response (IDs and timestamps vary):
 Activity fields: id, account_id, platform, handle, type, actor, content, occurred_at, is_sample. Types: post, comment, message, notification. Metrics fields: id, account_id, snapshot_date, followers, impressions, engagements, is_sample, platform, handle. snapshot_date is a YYYY-MM-DD string, not a timestamp. Metrics are daily sample counts; no live statistics or inferred audience demographics are supplied.
 
 ## Minimal React connection
+
+### Phase 2 simulated accounts
+
+All accounts remain local simulations; there is no OAuth, external connection, or provider token. Supported platform labels are `instagram`, `facebook`, and `x`. Creation requires a handle and display_name of 1-100 characters. A duplicate owner/platform/handle returns 409. PATCH accepts only `connection_status`. Missing/foreign account IDs return 404 for mutations. Accounts include `last_refreshed_at` (initially null).
+
+Refresh inserts four explicitly labeled sample activity types once per account and one synthetic metric snapshot per UTC day. Repeated/concurrent refreshes do not duplicate records. It returns `{mode: "simulation", inserted, account}`; inserted counts new activity rows. A disconnected account returns 409 without modifying data. Disconnect retains historical feed, metrics, and drafts; reconnect uses status `demo`. Refresh does not fetch live posts, DMs, or notifications.
 
 ### Phase 2 analytics
 

@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { pool } from './db.js';
 import { hashPassword, verifyPassword, tokenHash } from './passwords.js';
 import { metricRows, summarizeMetrics } from './analytics.js';
+import { registerDemoAccounts } from './demo-accounts.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -37,7 +38,7 @@ function credentials(req, registration=false) {
 }
 app.get('/api/health', async (req,res) => {
   await pool.query('SELECT 1');
-  send(res, { status: 'ok', database: 'connected', mode: 'phase1-demo' });
+  send(res, { status: 'ok', database: 'connected', mode: 'phase2-simulation' });
 });
 app.post('/api/auth/register', async (req,res) => {
   const input = credentials(req,true);
@@ -72,16 +73,19 @@ app.post('/api/auth/logout',async(req,res)=>{
   send(res,{ logged_out:true });
 });
 app.get('/api/accounts', async(req,res)=>{
-  const {rows}=await pool.query('SELECT id,platform,handle,display_name,connection_status,is_sample FROM accounts WHERE user_id=$1 ORDER BY id',[req.user.id]);
+  const {rows}=await pool.query('SELECT id,platform,handle,display_name,connection_status,is_sample,last_refreshed_at FROM accounts WHERE user_id=$1 ORDER BY id',[req.user.id]);
   send(res,rows);
 });
 // Activity and metrics inherit ownership through their associated account.
+registerDemoAccounts(app,{pool,send,fail,id,objectBody});
 // Nullable filter parameters make an omitted filter select all owned records.
 app.get('/api/activity',async(req,res)=>{
   const accountId=req.query.account_id===undefined ? null : id(req.query.account_id,'account_id');
   const type=req.query.type ?? null;
+  const platform=req.query.platform ?? null;
+  if (platform!==null && !['instagram','facebook','x'].includes(platform)) throw fail(400,'Invalid platform');
   if (type!==null && !['post','comment','message','notification'].includes(type)) throw fail(400,'Invalid activity type');
-  const {rows}=await pool.query(`SELECT a.id,a.account_id,c.platform,c.handle,a.type,a.actor,a.content,a.occurred_at,a.is_sample FROM activity a JOIN accounts c ON c.id=a.account_id WHERE c.user_id=$1 AND ($2::integer IS NULL OR c.id=$2) AND ($3::text IS NULL OR a.type=$3) ORDER BY a.occurred_at DESC,a.id DESC`,[req.user.id,accountId,type]);
+  const {rows}=await pool.query(`SELECT a.id,a.account_id,c.platform,c.handle,a.type,a.actor,a.content,a.occurred_at,a.is_sample FROM activity a JOIN accounts c ON c.id=a.account_id WHERE c.user_id=$1 AND ($2::integer IS NULL OR c.id=$2) AND ($3::text IS NULL OR a.type=$3) AND ($4::text IS NULL OR c.platform=$4) ORDER BY a.occurred_at DESC,a.id DESC`,[req.user.id,accountId,type,platform]);
   send(res,rows);
 });
 app.get('/api/metrics',async(req,res)=>{
@@ -92,7 +96,7 @@ app.get('/api/metrics/summary',async(req,res)=>{
 });
 app.get('/api/dashboard',async(req,res)=>{
   const {rows:[summary]}=await pool.query(`SELECT (SELECT count(*)::integer FROM accounts WHERE user_id=$1) AS accounts, (SELECT count(*)::integer FROM activity a JOIN accounts c ON c.id=a.account_id WHERE c.user_id=$1) AS activity_items, (SELECT count(*)::integer FROM scheduled_posts WHERE user_id=$1) AS saved_posts`,[req.user.id]);
-  send(res,{...summary,mode:'phase1-demo'});
+  send(res,{...summary,mode:'phase2-simulation'});
 });
 // Both drafts and planned posts use scheduled_posts; Phase 1 never publishes them.
 const postColumns='id,account_id,content,status,scheduled_at,is_sample,created_at,updated_at';
