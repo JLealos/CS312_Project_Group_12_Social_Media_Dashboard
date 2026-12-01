@@ -904,4 +904,407 @@ footer {
   background: #35445c;
 }
 
+/* Add Account Form */
+.account-form-card {
+  background: #ffffff;
+  padding: 25px;
+  border-radius: 12px;
+  max-width: 500px;
+  margin: 20px auto;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.account-form-card h2 {
+  margin-bottom: 10px;
+  color: #222;
+}
+
+.account-form-card p {
+  color: #666;
+  margin-bottom: 20px;
+}
+
+.account-form-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.account-form-card label {
+  font-weight: 600;
+  color: #333;
+}
+
+.account-form-card input,
+.account-form-card select {
+  padding: 12px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 15px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.form-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.primary-button {
+  background: #4f46e5;
+  color: white;
+  border: none;
+  padding: 12px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.primary-button:hover {
+  background: #4338ca;
+}
+
+.secondary-button {
+  background: #e5e7eb;
+  color: #333;
+  border: none;
+  padding: 12px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.secondary-button:hover {
+  background: #d1d5db;
+}
+
+.form-error {
+  color: #dc2626 !important;
+  margin: 0 !important;
+  font-size: 14px;
+}
+
+@media (max-width: 600px) {
+  .account-form-card {
+    margin: 10px;
+    padding: 18px;
+  }
+
+  .form-buttons {
+    flex-direction: column;
+  }
+}
+
+/* Disconnect Account Button */
+.disconnect-button {
+  margin-top: 15px;
+  width: 100%;
+  padding: 10px;
+  background: #fff;
+  color: #dc2626;
+  border: 1px solid #dc2626;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: 0.2s;
+}
+
+.disconnect-button:hover {
+  background: #dc2626;
+  color: white;
+}
+
+/* Phase 2 - Activity Feed Filters */
+
+.feed-filters {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+
+.feed-filter {
+  padding: 9px 16px;
+  border: 1px solid #ddd;
+  background: #fff;
+  border-radius: 20px;
+  cursor: pointer;
+  color: #444;
+  transition: 0.2s;
+}
+
+.feed-filter:hover {
+  background: #f3f4f6;
+}
+
+.feed-filter.active {
+  background: #4f46e5;
+  color: white;
+  border-color: #4f46e5;
+}
+
+.feed-platform-label {
+  margin-left: auto;
+  background: #f3f4f6;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  color: #555;
+}
+
+.empty-feed {
+  padding: 30px;
+  text-align: center;
+  color: #777;
+}
+
+.feed-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 16px;
+  background: #fff;
+}
+
+.feed-card .feed-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.feed-card .feed-top span {
+  display: block;
+  color: #777;
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.feed-text {
+  line-height: 1.6;
+  margin: 20px 0;
+  color: #333;
+}
+
+.feed-actions {
+  display: flex;
+  gap: 20px;
+  border-top: 1px solid #eee;
+  padding-top: 15px;
+  color: #666;
+}
+
+.feed-actions span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 600px) {
+  .feed-actions {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .feed-card {
+    padding: 14px;
+  }
+}
+
+/* Phase 2 - Post Composer */
+
+.composer-panel {
+  max-width: 750px;
+  margin: 0 auto;
+}
+
+.composer-panel h2 {
+  margin-bottom: 10px;
+}
+
+.composer-panel > p {
+  color: #777;
+  margin-bottom: 25px;
+}
+
+.composer-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.composer-form label {
+  font-weight: 600;
+  color: #333;
+}
+
+.composer-form input,
+.composer-form select,
+.composer-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 15px;
+  font-family: inherit;
+}
+
+.composer-form textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.character-count {
+  text-align: right;
+  font-size: 13px;
+  color: #777;
+}
+
+.composer-form .form-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+@media (max-width: 600px) {
+  .composer-panel {
+    padding: 15px;
+  }
+
+  .composer-form .form-buttons {
+    flex-direction: column;
+  }
+}
+
+/* Phase 2 - Analytics Improvements */
+
+.analytics-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.analytics-chart-panel {
+  margin-top: 0;
+}
+
+.analytics-bar-chart {
+  min-height: 220px;
+  padding: 20px 10px 10px;
+}
+
+.analytics-bar-chart .bar-column {
+  flex: 1;
+  min-width: 0;
+}
+
+.platform-analytics {
+  margin-top: 0;
+}
+
+.platform-analytics-card {
+  padding: 18px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.platform-analytics-card:last-child {
+  border-bottom: none;
+}
+
+.platform-analytics-card .performance-label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.platform-detail-stats {
+  display: flex;
+  gap: 40px;
+  margin-top: 15px;
+}
+
+.platform-detail-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.platform-detail-stats span {
+  color: #777;
+  font-size: 13px;
+}
+
+.platform-detail-stats strong {
+  color: #333;
+}
+
+@media (max-width: 600px) {
+  .platform-detail-stats {
+    gap: 25px;
+  }
+
+  .analytics-bar-chart {
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+}
+
+/* Phase 2.5 - Responsive dashboard polish */
+
+* {
+  box-sizing: border-box;
+}
+
+button {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+button:hover {
+  opacity: 0.9;
+}
+
+button:active {
+  transform: scale(0.98);
+}
+
+input,
+select,
+textarea {
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  .analytics-bar-chart {
+    overflow-x: auto;
+  }
+
+  .platform-analytics {
+    grid-template-columns: 1fr;
+  }
+
+  .platform-analytics-card {
+    width: 100%;
+  }
+
+  .feed-filters {
+    flex-wrap: wrap;
+  }
+
+  .composer-panel,
+  .account-form-card {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  button {
+    max-width: 100%;
+  }
+
+  .feed-card,
+  .platform-analytics-card,
+  .analytics-chart-panel {
+    padding: 12px;
+  }
+}
+
 }
